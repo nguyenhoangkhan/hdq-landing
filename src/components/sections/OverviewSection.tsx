@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { OVERVIEW_CONTENT } from "@/content/overview";
+import { MaskedHeading } from "@/components/ui/MaskedHeading";
 import { ensureGsapRegistered, gsap, useGSAP } from "@/lib/gsap";
 
 export function OverviewSection() {
@@ -48,9 +49,9 @@ export function OverviewSection() {
             />
             <span>{OVERVIEW_CONTENT.eyebrow}</span>
           </div>
-          <h2 className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
+          <MaskedHeading className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
             {OVERVIEW_CONTENT.heading}
-          </h2>
+          </MaskedHeading>
           <p className="mt-4 text-base sm:text-lg text-muted leading-relaxed">
             {OVERVIEW_CONTENT.subtitle}
           </p>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { CONTACT_CONTENT } from "@/content/contact";
+import { MaskedHeading } from "@/components/ui/MaskedHeading";
 import { SITE_CONFIG } from "@/content/site";
 import type { SolutionKey } from "@/content/services";
 import {
@@ -34,18 +35,40 @@ export function ContactSection() {
     setQuoteStep,
     submittedElapsed,
     setSubmittedElapsed,
+    setFormInView,
+    formSecondsLeft: secondsLeft,
+    setFormSecondsLeft: setSecondsLeft,
+    triggerLiveActivity,
   } = useAppInteraction();
 
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
 
-  const [secondsLeft, setSecondsLeft] = useState(40);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Observe #lien-he visibility for Header Dynamic Island live activity
+  useEffect(() => {
+    const el = document.getElementById("lien-he");
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) {
+          setFormInView(entries[0].isIntersecting);
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      setFormInView(false);
+    };
+  }, [setFormInView]);
 
   // 40-second countdown once user makes first selection (never blocks submit)
   useEffect(() => {
@@ -55,7 +78,7 @@ export function ContactSection() {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [timerStarted, submittedElapsed]);
+  }, [timerStarted, submittedElapsed, setSecondsLeft]);
 
   const formatTimer = (sec: number) => {
     const mins = Math.floor(sec / 60);
@@ -137,6 +160,7 @@ export function ContactSection() {
       } | null;
 
       if (!res.ok) {
+        triggerLiveActivity("error", "Chưa gửi được");
         setSubmitError(
           data?.error ??
             "Không thể gửi yêu cầu lúc này. Vui lòng gọi hotline hoặc nhắn Zalo để được hỗ trợ ngay."
@@ -144,8 +168,10 @@ export function ContactSection() {
         return;
       }
 
+      triggerLiveActivity("success", "Đã ghi nhận");
       setSubmittedElapsed(elapsedSeconds);
     } catch {
+      triggerLiveActivity("error", "Chưa gửi được");
       setSubmitError(
         "Lỗi kết nối mạng. Dữ liệu của bạn vẫn được giữ nguyên — vui lòng thử lại hoặc gọi trực tiếp hotline / Zalo."
       );
@@ -159,7 +185,6 @@ export function ContactSection() {
     setPhone("");
     setNote("");
     setWebsite("");
-    setSecondsLeft(40);
     setElapsedSeconds(0);
     setStepError(null);
     setSubmitError(null);
@@ -182,9 +207,9 @@ export function ContactSection() {
               <span>{CONTACT_CONTENT.eyebrow}</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink leading-tight">
+            <MaskedHeading className="text-3xl sm:text-4xl font-bold tracking-tight text-ink leading-tight">
               {CONTACT_CONTENT.heading}
-            </h2>
+            </MaskedHeading>
 
             <p className="text-base text-muted leading-relaxed">
               {CONTACT_CONTENT.description}

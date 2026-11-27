@@ -4,18 +4,38 @@ import React, { useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { PROCESS_CONTENT } from "@/content/process";
+import { MaskedHeading } from "@/components/ui/MaskedHeading";
 import {
   ensureGsapRegistered,
   gsap,
+  ScrollSmoother,
   ScrollTrigger,
   useGSAP,
 } from "@/lib/gsap";
 
 const STEP_COUNT = PROCESS_CONTENT.steps.length;
-const STEP_ANGLE_DEG = 26; // spacing between badges on the arc
-const DIAL_CENTER = 240;
-const DIAL_RADIUS = 190;
-const BADGE_RADIUS = 156;
+const STEP_ANGLE_DEG = 360 / STEP_COUNT; // 72 deg evenly spaced
+const DIAL_SIZE = 480;
+const DIAL_CENTER = DIAL_SIZE / 2; // 240
+const DIAL_OUTER_R = 190;
+const DIAL_INNER_R = 122;
+const BADGE_RADIUS = (DIAL_OUTER_R + DIAL_INNER_R) / 2; // 156, exact midpoint of band
+
+// 60 uniform ticks around full 360° (every 6°, major tick every 36° aligning with 72° badges & mid-steps)
+const TICKS = Array.from({ length: 60 }, (_, i) => {
+  const deg = i * 6;
+  const rad = (deg * Math.PI) / 180;
+  const isMajor = i % 6 === 0;
+  const r1 = DIAL_OUTER_R - (isMajor ? 14 : 7);
+  const r2 = DIAL_OUTER_R;
+  return {
+    x1: Number((DIAL_CENTER + r1 * Math.cos(rad)).toFixed(3)),
+    y1: Number((DIAL_CENTER + r1 * Math.sin(rad)).toFixed(3)),
+    x2: Number((DIAL_CENTER + r2 * Math.cos(rad)).toFixed(3)),
+    y2: Number((DIAL_CENTER + r2 * Math.sin(rad)).toFixed(3)),
+    isMajor,
+  };
+});
 
 export function ProcessSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -40,62 +60,61 @@ export function ProcessSection() {
 
           setDialEnabled(true);
 
-          const totalSpanDeg = (STEP_COUNT - 1) * STEP_ANGLE_DEG;
+          const totalSpanDeg = (STEP_COUNT - 1) * STEP_ANGLE_DEG; // 288 deg
           const badges = dialGroup.querySelectorAll<SVGGElement>(".dial-badge");
 
-          // Set initial upright orientation
-          gsap.set(dialGroup, {
-            rotation: 0,
-            svgOrigin: `${DIAL_CENTER} ${DIAL_CENTER}`,
-          });
-          badges.forEach((badge) => {
-            const cx = Number(badge.dataset.cx ?? 0);
-            const cy = Number(badge.dataset.cy ?? 0);
-            gsap.set(badge, { rotation: 0, svgOrigin: `${cx} ${cy}` });
-          });
+          const applyDialProgress = (progress: number) => {
+            const currentRot = -progress * totalSpanDeg;
+            gsap.set(dialGroup, {
+              rotation: currentRot,
+              svgOrigin: `${DIAL_CENTER} ${DIAL_CENTER}`,
+            });
+            badges.forEach((badge) => {
+              const cx = Number(badge.dataset.cx ?? 0);
+              const cy = Number(badge.dataset.cy ?? 0);
+              gsap.set(badge, {
+                rotation: -currentRot,
+                svgOrigin: `${cx} ${cy}`,
+              });
+            });
+            const idx = Math.min(
+              STEP_COUNT - 1,
+              Math.round(progress * (STEP_COUNT - 1))
+            );
+            setActiveStep(idx);
+          };
 
-          const tween = gsap.to(dialGroup, {
-            rotation: -totalSpanDeg,
-            ease: "none",
-            svgOrigin: `${DIAL_CENTER} ${DIAL_CENTER}`,
-            scrollTrigger: {
-              trigger: pinEl,
-              start: "top 88px",
-              end: () => `+=${Math.round(window.innerHeight * 2.4)}`, // ~60vh per step transition (4 * 0.6vh)
-              pin: true,
-              scrub: 0.6,
-              invalidateOnRefresh: true,
-              snap: {
-                snapTo: 1 / (STEP_COUNT - 1),
-                duration: { min: 0.2, max: 0.45 },
-                ease: "power2.out",
-              },
-              onUpdate: (self: ScrollTrigger) => {
-                dialTriggerRef.current = self;
-                const currentRot = -self.progress * totalSpanDeg;
-                badges.forEach((badge) => {
-                  const cx = Number(badge.dataset.cx ?? 0);
-                  const cy = Number(badge.dataset.cy ?? 0);
-                  gsap.set(badge, {
-                    rotation: -currentRot,
-                    svgOrigin: `${cx} ${cy}`,
-                  });
-                });
-                const idx = Math.min(
-                  STEP_COUNT - 1,
-                  Math.round(self.progress * (STEP_COUNT - 1))
-                );
-                setActiveStep(idx);
-              },
+          applyDialProgress(0);
+
+          const st = ScrollTrigger.create({
+            id: "process-dial",
+            trigger: pinEl,
+            start: "top 88px",
+            end: () => `+=${Math.round(window.innerHeight * 2.4)}`, // ~60vh per step transition
+            pin: true,
+            scrub: 0.4,
+            invalidateOnRefresh: true,
+            snap: {
+              snapTo: 1 / (STEP_COUNT - 1),
+              duration: { min: 0.2, max: 0.4 },
+              ease: "power2.out",
+            },
+            onRefresh: (self: ScrollTrigger) => {
+              dialTriggerRef.current = self;
+              applyDialProgress(self.progress);
+            },
+            onUpdate: (self: ScrollTrigger) => {
+              dialTriggerRef.current = self;
+              applyDialProgress(self.progress);
             },
           });
 
-          dialTriggerRef.current = tween.scrollTrigger ?? null;
+          dialTriggerRef.current = st;
 
           return () => {
             setDialEnabled(false);
             dialTriggerRef.current = null;
-            tween.kill();
+            st.kill();
           };
         }
       );
@@ -104,44 +123,35 @@ export function ProcessSection() {
   );
 
   const handleJumpToStep = (targetIdx: number) => {
-    const st = dialTriggerRef.current;
+    const st = ScrollTrigger.getById("process-dial") ?? dialTriggerRef.current;
     if (!st) {
       setActiveStep(targetIdx);
       return;
     }
     const progress = targetIdx / (STEP_COUNT - 1);
-    const targetY = st.start + (st.end - st.start) * progress;
-    window.scrollTo({
-      top: targetY,
-      behavior: "smooth",
-    });
+    const rawY = st.start + (st.end - st.start) * progress;
+    const targetY =
+      targetIdx === STEP_COUNT - 1 ? Math.max(st.start, st.end - 2) : rawY;
+    const smoother = ScrollSmoother.get();
+    if (smoother) {
+      smoother.scrollTo(targetY, true);
+    } else {
+      window.scrollTo({
+        top: targetY,
+        behavior: "smooth",
+      });
+    }
   };
 
   const currentStep = PROCESS_CONTENT.steps[activeStep];
   const nextStep =
     activeStep < STEP_COUNT - 1 ? PROCESS_CONTENT.steps[activeStep + 1] : null;
 
-  // Tick marks along the arc
-  const ticks = Array.from({ length: 25 }, (_, i) => {
-    const deg = -60 + i * 7.5;
-    const rad = (deg * Math.PI) / 180;
-    const isMajor = i % 3 === 0;
-    const r1 = DIAL_RADIUS - (isMajor ? 14 : 7);
-    const r2 = DIAL_RADIUS;
-    return {
-      x1: DIAL_CENTER + r1 * Math.cos(rad),
-      y1: DIAL_CENTER + r1 * Math.sin(rad),
-      x2: DIAL_CENTER + r2 * Math.cos(rad),
-      y2: DIAL_CENTER + r2 * Math.sin(rad),
-      isMajor,
-    };
-  });
-
   return (
     <section
       id="quy-trinh"
       ref={sectionRef}
-      className="relative bg-bg-alt py-20 sm:py-24 lg:py-24 border-b border-border overflow-x-clip"
+      className="relative bg-bg-alt py-16 sm:py-20 lg:py-20 border-b border-border overflow-x-clip"
     >
       <div
         ref={pinContainerRef}
@@ -155,31 +165,31 @@ export function ProcessSection() {
             />
             <span>{PROCESS_CONTENT.eyebrow}</span>
           </div>
-          <h2 className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
+          <MaskedHeading className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
             {PROCESS_CONTENT.heading}
-          </h2>
+          </MaskedHeading>
         </div>
 
-        {/* Desktop Scroll Dial (only rendered visibly when dialEnabled is true on >=1024px & >=680px height & motion allowed) */}
+        {/* Desktop Scroll Dial */}
         <div
           className={
             dialEnabled
-              ? "mt-10 grid grid-cols-12 gap-10 items-center"
+              ? "mt-6 grid grid-cols-12 gap-8 lg:gap-10 items-center"
               : "hidden"
           }
         >
-          {/* Left: Partial SVG circle dial with ticks & 5 upright badges */}
-          <div className="col-span-5 relative -ml-16 flex items-center justify-start">
+          {/* Left: Symmetric 360° SVG dial with 60 uniform ticks & 5 badges spaced 72° apart */}
+          <div className="col-span-5 relative -ml-14 xl:-ml-16 flex items-center justify-start">
             <svg
-              viewBox="0 0 460 480"
-              className="w-[420px] h-[440px] overflow-visible"
+              viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`}
+              className="w-[380px] h-[380px] xl:w-[440px] xl:h-[440px] overflow-visible"
               aria-hidden="true"
             >
-              {/* Static outer arc */}
+              {/* Outer and inner rings sharing exact center (240, 240) */}
               <circle
                 cx={DIAL_CENTER}
                 cy={DIAL_CENTER}
-                r={DIAL_RADIUS}
+                r={DIAL_OUTER_R}
                 fill="#FFFFFF"
                 stroke="#E2EAF5"
                 strokeWidth="2"
@@ -187,7 +197,7 @@ export function ProcessSection() {
               <circle
                 cx={DIAL_CENTER}
                 cy={DIAL_CENTER}
-                r={BADGE_RADIUS - 32}
+                r={DIAL_INNER_R}
                 fill="#F5F9FE"
                 stroke="#E2EAF5"
                 strokeWidth="1.5"
@@ -195,7 +205,7 @@ export function ProcessSection() {
 
               {/* Rotating dial group */}
               <g ref={dialGroupRef}>
-                {ticks.map((t, idx) => (
+                {TICKS.map((t, idx) => (
                   <line
                     key={idx}
                     x1={t.x1}
@@ -211,8 +221,12 @@ export function ProcessSection() {
                 {PROCESS_CONTENT.steps.map((step, idx) => {
                   const angleDeg = idx * STEP_ANGLE_DEG;
                   const rad = (angleDeg * Math.PI) / 180;
-                  const cx = DIAL_CENTER + BADGE_RADIUS * Math.cos(rad);
-                  const cy = DIAL_CENTER + BADGE_RADIUS * Math.sin(rad);
+                  const cx = Number(
+                    (DIAL_CENTER + BADGE_RADIUS * Math.cos(rad)).toFixed(3)
+                  );
+                  const cy = Number(
+                    (DIAL_CENTER + BADGE_RADIUS * Math.sin(rad)).toFixed(3)
+                  );
                   const isActive = idx === activeStep;
                   return (
                     <g
@@ -224,15 +238,16 @@ export function ProcessSection() {
                       <circle
                         cx={cx}
                         cy={cy}
-                        r={20}
+                        r={21}
                         fill={isActive ? "#2F62A1" : "#FFFFFF"}
                         stroke={isActive ? "#2F62A1" : "#99C0EA"}
                         strokeWidth="2"
                       />
                       <text
                         x={cx}
-                        y={cy + 5}
+                        y={cy}
                         textAnchor="middle"
+                        dominantBaseline="central"
                         fontSize="13"
                         fontWeight="700"
                         fill={isActive ? "#FFFFFF" : "#264F83"}
@@ -244,11 +259,12 @@ export function ProcessSection() {
                 })}
               </g>
 
-              {/* Fixed 3-o'clock pointer */}
+              {/* Fixed 3-o'clock pointer vertically centered on y = 240 */}
               <polygon
-                points={`${DIAL_CENTER + DIAL_RADIUS + 26},${DIAL_CENTER - 8} ${
-                  DIAL_CENTER + DIAL_RADIUS + 8
-                },${DIAL_CENTER} ${DIAL_CENTER + DIAL_RADIUS + 26},${
+                className="dial-pointer"
+                points={`${DIAL_CENTER + DIAL_OUTER_R + 28},${DIAL_CENTER - 8} ${
+                  DIAL_CENTER + DIAL_OUTER_R + 10
+                },${DIAL_CENTER} ${DIAL_CENTER + DIAL_OUTER_R + 28},${
                   DIAL_CENTER + 8
                 }`}
                 fill="#2F62A1"
@@ -257,14 +273,14 @@ export function ProcessSection() {
           </div>
 
           {/* Right: Active step card with masked line rise & 01-05 stepper */}
-          <div className="col-span-7 rounded-3xl bg-white border border-border p-9 shadow-card space-y-7">
+          <div className="col-span-7 rounded-3xl bg-white border border-border p-8 lg:p-9 shadow-card space-y-6">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700">
                 Bước {currentStep.number} / 0{STEP_COUNT}
               </span>
             </div>
 
-            <div className="min-h-[156px]">
+            <div className="min-h-[144px]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={currentStep.number}
@@ -275,7 +291,7 @@ export function ProcessSection() {
                   className="space-y-3"
                 >
                   <div className="overflow-hidden split-line-mask">
-                    <h3 className="text-3xl font-bold text-ink leading-snug">
+                    <h3 className="text-2xl xl:text-3xl font-bold text-ink leading-snug">
                       {currentStep.title}
                     </h3>
                   </div>
@@ -337,7 +353,7 @@ export function ProcessSection() {
           </div>
         </div>
 
-        {/* Fallback / Accessible 5-step list: visible on mobile/short/reduced-motion/no-JS, sr-only when dial is active */}
+        {/* Fallback / Accessible 5-step list */}
         <ol
           className={
             dialEnabled

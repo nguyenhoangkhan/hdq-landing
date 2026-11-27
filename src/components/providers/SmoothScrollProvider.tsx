@@ -17,6 +17,13 @@ import {
   useGSAP,
 } from "@/lib/gsap";
 import type { SolutionKey } from "@/content/services";
+import { CONTACT_CONTENT } from "@/content/contact";
+
+export interface LiveActivityState {
+  id: number;
+  type: "info" | "success" | "error";
+  text: string;
+}
 
 interface AppInteractionContextValue {
   scrollToSection: (href: string) => void;
@@ -30,6 +37,15 @@ interface AppInteractionContextValue {
   submittedElapsed: number | null;
   setSubmittedElapsed: (elapsed: number | null) => void;
   requestQuoteWithSolution: (solution?: SolutionKey) => void;
+  formInView: boolean;
+  setFormInView: (inView: boolean) => void;
+  formSecondsLeft: number;
+  setFormSecondsLeft: React.Dispatch<React.SetStateAction<number>>;
+  liveActivity: LiveActivityState | null;
+  triggerLiveActivity: (
+    type: LiveActivityState["type"],
+    text: string
+  ) => void;
 }
 
 const AppInteractionContext = createContext<AppInteractionContextValue>({
@@ -44,16 +60,18 @@ const AppInteractionContext = createContext<AppInteractionContextValue>({
   submittedElapsed: null,
   setSubmittedElapsed: () => {},
   requestQuoteWithSolution: () => {},
+  formInView: false,
+  setFormInView: () => {},
+  formSecondsLeft: 40,
+  setFormSecondsLeft: () => {},
+  liveActivity: null,
+  triggerLiveActivity: () => {},
 });
 
 export function useAppInteraction() {
   return useContext(AppInteractionContext);
 }
 
-/**
- * Placed as the first child inside #smooth-wrapper so its useGSAP runs
- * BEFORE any section's useGSAP creates ScrollTriggers.
- */
 function SmootherInitializer({
   smootherRef,
   programmaticFocusRef,
@@ -96,7 +114,6 @@ function SmootherInitializer({
           smootherRef.current = null;
         }
 
-        // Ensure downstream ScrollTriggers recalculate after smoother setup/teardown
         const rafId = window.requestAnimationFrame(() => {
           ScrollTrigger.refresh();
         });
@@ -138,6 +155,14 @@ function focusTargetElement(
   programmaticFocusRef.current = false;
 }
 
+function findSolutionLabel(key: SolutionKey): string {
+  for (const group of CONTACT_CONTENT.solutionGroups) {
+    const found = group.options.find((opt) => opt.key === key);
+    if (found) return found.label;
+  }
+  return key;
+}
+
 export function SmoothScrollProvider({
   children,
   overlay,
@@ -149,12 +174,31 @@ export function SmoothScrollProvider({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const smootherRef = useRef<ScrollSmoother | null>(null);
   const programmaticFocusRef = useRef(false);
+  const liveTimerRef = useRef<number | null>(null);
 
   const [selectedSolution, setSelectedSolution] =
     useState<SolutionKey | null>(null);
   const [timerStarted, setTimerStarted] = useState(false);
   const [quoteStep, setQuoteStep] = useState<1 | 2 | 3>(1);
   const [submittedElapsed, setSubmittedElapsed] = useState<number | null>(null);
+  const [formInView, setFormInView] = useState(false);
+  const [formSecondsLeft, setFormSecondsLeft] = useState(40);
+  const [liveActivity, setLiveActivity] = useState<LiveActivityState | null>(
+    null
+  );
+
+  const triggerLiveActivity = useCallback(
+    (type: LiveActivityState["type"], text: string) => {
+      if (liveTimerRef.current) {
+        window.clearTimeout(liveTimerRef.current);
+      }
+      setLiveActivity({ id: Date.now(), type, text });
+      liveTimerRef.current = window.setTimeout(() => {
+        setLiveActivity(null);
+      }, 2800);
+    },
+    []
+  );
 
   const startTimer = useCallback(() => {
     setTimerStarted(true);
@@ -165,6 +209,7 @@ export function SmoothScrollProvider({
     setTimerStarted(false);
     setQuoteStep(1);
     setSubmittedElapsed(null);
+    setFormSecondsLeft(40);
   }, []);
 
   const scrollToSection = useCallback((href: string) => {
@@ -215,13 +260,13 @@ export function SmoothScrollProvider({
         setTimerStarted(true);
         setQuoteStep(1);
         setSubmittedElapsed(null);
+        triggerLiveActivity("info", `Đã chọn: ${findSolutionLabel(solution)}`);
       }
       scrollToSection("#lien-he");
     },
-    [scrollToSection]
+    [scrollToSection, triggerLiveActivity]
   );
 
-  // Handle initial URL hash (e.g. /#du-an) after ScrollTrigger finishes refreshing
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash || hash.length <= 1) return;
@@ -241,7 +286,6 @@ export function SmoothScrollProvider({
     };
   }, [scrollToSection]);
 
-  // Global in-page anchor click handler
   useEffect(() => {
     const onDocumentClick = (e: MouseEvent) => {
       if (
@@ -288,6 +332,12 @@ export function SmoothScrollProvider({
           submittedElapsed,
           setSubmittedElapsed,
           requestQuoteWithSolution,
+          formInView,
+          setFormInView,
+          formSecondsLeft,
+          setFormSecondsLeft,
+          liveActivity,
+          triggerLiveActivity,
         }}
       >
         {overlay}

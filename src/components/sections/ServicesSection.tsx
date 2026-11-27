@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { SERVICES_CONTENT, type ServiceItem } from "@/content/services";
+import { MaskedHeading } from "@/components/ui/MaskedHeading";
 import { useAppInteraction } from "@/components/providers/SmoothScrollProvider";
 
 const ICON_MAP: Record<ServiceItem["icon"], React.ComponentType<{ className?: string }>> = {
@@ -118,9 +119,9 @@ export function ServicesSection() {
             />
             <span>{SERVICES_CONTENT.eyebrow}</span>
           </div>
-          <h2 className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
+          <MaskedHeading className="mt-3 text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink">
             {SERVICES_CONTENT.heading}
-          </h2>
+          </MaskedHeading>
           <p className="mt-4 text-base sm:text-lg text-muted leading-relaxed">
             {SERVICES_CONTENT.subtitle}
           </p>

@@ -1,11 +1,21 @@
 "use client";
 
 import React, { useRef } from "react";
-import { ArrowRight, Layers, ShieldCheck, Workflow } from "lucide-react";
+import {
+  ArrowRight,
+  Boxes,
+  Cpu,
+  ShoppingCart,
+  Sparkles,
+  Truck,
+  Workflow,
+} from "lucide-react";
 import { HERO_CONTENT } from "@/content/hero";
 import {
+  Draggable,
   ensureGsapRegistered,
   gsap,
+  ScrollTrigger,
   SplitText,
   useGSAP,
 } from "@/lib/gsap";
@@ -13,8 +23,7 @@ import {
 export function HeroSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const visualWrapRef = useRef<HTMLDivElement | null>(null);
-  const visualCardRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   useGSAP(
     () => {
@@ -23,6 +32,7 @@ export function HeroSection() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // 1. Masked line-by-line rise + pill wipe
         if (headingRef.current) {
           const pill = headingRef.current.querySelector(".hero-pill-bg");
           if (pill) {
@@ -60,47 +70,142 @@ export function HeroSection() {
           });
         }
 
-        if (visualCardRef.current && visualWrapRef.current) {
-          gsap.to(visualCardRef.current, {
-            y: -28,
+        // 2. Pop-in + gentle float on stickers, paused when hero is off-screen
+        const stickers = gsap.utils.toArray<HTMLElement>(".hero-sticker");
+        if (stickers.length > 0) {
+          gsap.from(stickers, {
+            scale: 0.6,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.08,
+            ease: "back.out(1.7)",
+            delay: 0.25,
+          });
+
+          const floatTweens = stickers.map((el, idx) =>
+            gsap.to(el, {
+              y: idx % 2 === 0 ? -10 : 10,
+              rotation: idx % 2 === 0 ? 3 : -3,
+              duration: 2.8 + idx * 0.35,
+              repeat: -1,
+              yoyo: true,
+              ease: "sine.inOut",
+            })
+          );
+
+          // Rotating circular badge
+          const badgeSpin = gsap.to(".hero-circular-badge", {
+            rotation: 360,
+            duration: 24,
+            repeat: -1,
             ease: "none",
-            scrollTrigger: {
-              trigger: sectionRef.current,
-              start: "top top",
-              end: "bottom top",
-              scrub: 0.8,
+          });
+
+          // Team cursors gliding along dashed SVG paths
+          const cursorLoops = [
+            gsap.to(".team-cursor-erp", {
+              motionPath: {
+                path: "#cursor-path-erp",
+                align: "#cursor-path-erp",
+                alignOrigin: [0.1, 0.1],
+              },
+              duration: 7,
+              repeat: -1,
+              yoyo: true,
+              ease: "sine.inOut",
+            }),
+            gsap.to(".team-cursor-dms", {
+              motionPath: {
+                path: "#cursor-path-dms",
+                align: "#cursor-path-dms",
+                alignOrigin: [0.1, 0.1],
+              },
+              duration: 8.5,
+              repeat: -1,
+              yoyo: true,
+              ease: "sine.inOut",
+            }),
+            gsap.to(".team-cursor-ai", {
+              motionPath: {
+                path: "#cursor-path-ai",
+                align: "#cursor-path-ai",
+                alignOrigin: [0.1, 0.1],
+              },
+              duration: 6.5,
+              repeat: -1,
+              yoyo: true,
+              ease: "sine.inOut",
+            }),
+          ];
+
+          ScrollTrigger.create({
+            trigger: sectionRef.current,
+            start: "top bottom",
+            end: "bottom top",
+            onLeave: () => {
+              floatTweens.forEach((t) => t.pause());
+              badgeSpin.pause();
+              cursorLoops.forEach((t) => t.pause());
+            },
+            onEnterBack: () => {
+              floatTweens.forEach((t) => t.play());
+              badgeSpin.play();
+              cursorLoops.forEach((t) => t.play());
             },
           });
 
-          const xTo = gsap.quickTo(visualWrapRef.current, "x", {
-            duration: 0.45,
+          // Draggable springy stickers on desktop
+          if (window.matchMedia("(min-width: 768px) and (pointer: fine)").matches) {
+            stickers.forEach((sticker) => {
+              Draggable.create(sticker, {
+                type: "x,y",
+                bounds: stageRef.current ?? undefined,
+                onDragEnd() {
+                  gsap.to(this.target, {
+                    x: 0,
+                    y: 0,
+                    duration: 0.65,
+                    ease: "elastic.out(1, 0.45)",
+                  });
+                },
+              });
+            });
+          }
+        }
+
+        // 3. Light pointer parallax on sticker layer
+        const parallaxLayer = sectionRef.current?.querySelector<HTMLElement>(
+          ".hero-parallax-layer"
+        );
+        const container = sectionRef.current;
+        if (parallaxLayer && container) {
+          const xTo = gsap.quickTo(parallaxLayer, "x", {
+            duration: 0.5,
             ease: "power3.out",
           });
-          const yTo = gsap.quickTo(visualWrapRef.current, "y", {
-            duration: 0.45,
+          const yTo = gsap.quickTo(parallaxLayer, "y", {
+            duration: 0.5,
             ease: "power3.out",
           });
 
-          const container = sectionRef.current;
           const onMove = (e: PointerEvent) => {
-            if (!container || e.pointerType !== "mouse") return;
+            if (e.pointerType !== "mouse") return;
             const rect = container.getBoundingClientRect();
             const nx = (e.clientX - rect.left) / rect.width - 0.5;
             const ny = (e.clientY - rect.top) / rect.height - 0.5;
-            xTo(nx * 16);
-            yTo(ny * 12);
+            xTo(nx * 22);
+            yTo(ny * 16);
           };
           const onLeave = () => {
             xTo(0);
             yTo(0);
           };
 
-          container?.addEventListener("pointermove", onMove);
-          container?.addEventListener("pointerleave", onLeave);
-
+          container.addEventListener("pointermove", onMove);
+          container.addEventListener("pointerleave", onLeave);
           return () => {
-            container?.removeEventListener("pointermove", onMove);
-            container?.removeEventListener("pointerleave", onLeave);
+            container.removeEventListener("pointermove", onMove);
+            container.removeEventListener("pointerleave", onLeave);
           };
         }
       });
@@ -119,253 +224,257 @@ export function HeroSection() {
       ref={sectionRef}
       className="relative overflow-hidden bg-bg pt-28 sm:pt-32 lg:pt-36 pb-10 border-b border-border"
     >
-      {/* Background tech grid + soft blue gradient blobs */}
+      {/* Soft drifting light-blue cloud shadows (CSS transform only) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-tech-grid opacity-70"
+        className="pointer-events-none absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-brand-200/45 blur-3xl animate-cloud-a"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full bg-brand-200/45 blur-3xl"
+        className="pointer-events-none absolute top-20 -right-24 w-[540px] h-[540px] rounded-full bg-gradient-to-br from-brand-200/40 to-accent-cyan/20 blur-3xl animate-cloud-b"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-16 -right-24 w-[460px] h-[460px] rounded-full bg-gradient-to-br from-brand-200/40 to-accent-cyan/20 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-tech-grid opacity-55"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left column: Copy & CTAs */}
-          <div className="lg:col-span-6 xl:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs sm:text-sm font-semibold">
-              <span
-                aria-hidden="true"
-                className="inline-block w-2.5 h-2.5 bg-gradient-to-r from-brand-600 to-accent-cyan hdq-slant"
-              />
-              <span>{HERO_CONTENT.badge}</span>
-            </div>
+      {/* Stage container */}
+      <div
+        ref={stageRef}
+        className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+      >
+        {/* Decorative floating stickers, dashed paths, and team cursors (desktop/tablet margins, never overlapping text) */}
+        <div
+          aria-hidden="true"
+          className="hero-parallax-layer hidden md:block pointer-events-none absolute inset-0 z-10"
+        >
+          {/* Dashed paths for decorative team cursors */}
+          <svg
+            viewBox="0 0 1200 520"
+            className="w-full h-full opacity-55"
+            fill="none"
+          >
+            <path
+              id="cursor-path-erp"
+              d="M 55 110 Q 125 65 165 135"
+              stroke="#99C0EA"
+              strokeWidth="1.5"
+              strokeDasharray="5 5"
+            />
+            <path
+              id="cursor-path-dms"
+              d="M 1040 115 Q 1125 185 1070 275"
+              stroke="#99C0EA"
+              strokeWidth="1.5"
+              strokeDasharray="5 5"
+            />
+            <path
+              id="cursor-path-ai"
+              d="M 140 340 Q 240 390 290 310"
+              stroke="#2BB8D6"
+              strokeWidth="1.5"
+              strokeDasharray="5 5"
+            />
+          </svg>
 
-            <h1
-              ref={headingRef}
-              className="text-3xl sm:text-4xl lg:text-5xl xl:text-[3.15rem] font-bold tracking-tight text-ink leading-[1.28] py-1"
-            >
-              Giải pháp công nghệ thông tin &amp;{" "}
-              <span className="hero-pill-wrap relative inline-block px-2.5 py-0.5 mx-0.5 rounded-xl bg-brand-600 text-white overflow-hidden align-baseline">
-                <span
-                  aria-hidden="true"
-                  className="hero-pill-bg absolute inset-0 bg-brand-600"
-                />
-                <span className="relative z-10">Chuyển đổi số</span>
-              </span>{" "}
-              doanh nghiệp
-            </h1>
-
-            <p className="text-base sm:text-lg text-muted leading-relaxed max-w-xl">
-              {HERO_CONTENT.description}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
-              <a
-                href={HERO_CONTENT.primaryCta.href}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm sm:text-base shadow-soft transition-colors"
-              >
-                <span>{HERO_CONTENT.primaryCta.label}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </a>
-
-              <a
-                href={HERO_CONTENT.secondaryCta.href}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 font-semibold text-sm sm:text-base transition-colors"
-              >
-                <span>{HERO_CONTENT.secondaryCta.label}</span>
-              </a>
-            </div>
+          {/* Team cursor pills */}
+          <div className="team-cursor-erp pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 bg-brand-600 rotate-12 rounded-xs" />
+            <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-xs font-bold shadow-xs">
+              ERP
+            </span>
+          </div>
+          <div className="team-cursor-dms pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 bg-brand-700 -rotate-12 rounded-xs" />
+            <span className="px-2 py-0.5 rounded-full bg-brand-700 text-white text-xs font-bold shadow-xs">
+              DMS
+            </span>
+          </div>
+          <div className="team-cursor-ai pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 bg-accent-cyan rotate-12 rounded-xs" />
+            <span className="px-2 py-0.5 rounded-full bg-brand-800 text-white text-xs font-bold shadow-xs">
+              AI
+            </span>
           </div>
 
-          {/* Right column: Abstract ERP Product Visual */}
-          <div className="lg:col-span-6 xl:col-span-6">
-            <div ref={visualWrapRef} className="relative mx-auto max-w-xl">
-              <div
-                ref={visualCardRef}
-                className="relative rounded-3xl border border-border bg-white/95 backdrop-blur-sm p-5 sm:p-6 shadow-card"
+          {/* Draggable HDQ SVG Stickers in outer margins */}
+          <div className="hero-sticker pointer-events-auto cursor-grab active:cursor-grabbing absolute top-4 left-4 lg:left-6 rounded-2xl bg-white border border-brand-200 shadow-card px-3.5 py-2.5 flex items-center gap-2 -rotate-6">
+            <span className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+              <Workflow className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-bold text-brand-800">ERP</span>
+          </div>
+
+          <div className="hero-sticker pointer-events-auto cursor-grab active:cursor-grabbing absolute top-4 right-4 lg:right-8 rounded-2xl bg-brand-700 text-white border border-brand-600 shadow-card px-3.5 py-2.5 flex items-center gap-2 rotate-6">
+            <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
+              <ShoppingCart className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-bold">E.Commerce</span>
+          </div>
+
+          <div className="hero-sticker pointer-events-auto cursor-grab active:cursor-grabbing absolute bottom-24 left-4 lg:left-10 rounded-2xl bg-white border border-brand-200 shadow-card px-3.5 py-2.5 flex items-center gap-2 rotate-3">
+            <span className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+              <Boxes className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-bold text-brand-800">WMS</span>
+          </div>
+
+          <div className="hero-sticker pointer-events-auto cursor-grab active:cursor-grabbing absolute bottom-24 right-4 lg:right-10 rounded-2xl bg-white border border-brand-200 shadow-card px-3.5 py-2.5 flex items-center gap-2 -rotate-3">
+            <span className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+              <Truck className="w-4 h-4" />
+            </span>
+            <span className="text-xs font-bold text-brand-800">DMS</span>
+          </div>
+
+          <div className="hero-sticker pointer-events-auto cursor-grab active:cursor-grabbing hidden xl:flex absolute top-44 left-4 rounded-2xl bg-brand-50 border border-brand-200 shadow-soft px-3 py-2 items-center gap-2 -rotate-3">
+            <Cpu className="w-4 h-4 text-brand-600" />
+            <span className="text-xs font-bold text-brand-800">AI</span>
+          </div>
+
+          {/* 4-point sparkle SVG */}
+          <div className="hero-sticker pointer-events-none absolute top-48 right-6 hidden xl:block">
+            <Sparkles className="w-7 h-7 text-brand-500" />
+          </div>
+
+          {/* Rotating circular slogan badge (clear of DMS sticker & marquee) */}
+          <div className="hero-circular-badge pointer-events-none hidden lg:flex absolute top-24 right-14 xl:right-20 w-24 h-24 items-center justify-center">
+            <svg viewBox="0 0 120 120" className="w-full h-full">
+              <defs>
+                <path
+                  id="hero-slogan-circle"
+                  d="M 60, 60 m -42, 0 a 42,42 0 1,1 84,0 a 42,42 0 1,1 -84,0"
+                />
+              </defs>
+              <text
+                fill="#2F62A1"
+                fontSize="9.5"
+                fontWeight="700"
+                letterSpacing="1.6"
               >
-                {/* Top window bar */}
-                <div className="flex items-center justify-between pb-4 border-b border-border">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-200" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-300" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-500" />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-block w-16 h-2 rounded-full bg-brand-100" />
-                    <span className="inline-block w-3 h-2 bg-brand-500 hdq-slant" />
-                  </div>
-                </div>
-
-                {/* Abstract dashboard layout */}
-                <div className="mt-5 grid grid-cols-12 gap-4">
-                  {/* Left mini sidebar */}
-                  <div className="col-span-3 space-y-2.5 rounded-2xl bg-bg-alt p-3 border border-border">
-                    <div className="h-2.5 w-3/4 rounded-full bg-brand-500/80" />
-                    <div className="h-2 w-full rounded-full bg-brand-200" />
-                    <div className="h-2 w-5/6 rounded-full bg-brand-100" />
-                    <div className="h-2 w-2/3 rounded-full bg-brand-100" />
-                    <div className="pt-2 border-t border-border space-y-2">
-                      <div className="h-6 rounded-lg bg-white border border-border" />
-                      <div className="h-6 rounded-lg bg-white border border-border" />
-                    </div>
-                  </div>
-
-                  {/* Main workspace SVG/HTML */}
-                  <div className="col-span-9 space-y-3.5">
-                    {/* Top abstract cards */}
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <div className="rounded-xl bg-bg-alt border border-border p-3 space-y-2">
-                        <div className="w-6 h-6 rounded-lg bg-brand-100 flex items-center justify-center text-brand-600">
-                          <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                        </div>
-                        <div className="h-2 w-2/3 rounded-full bg-brand-200" />
-                        <div className="h-1.5 w-1/2 rounded-full bg-brand-100" />
-                      </div>
-                      <div className="rounded-xl bg-bg-alt border border-border p-3 space-y-2">
-                        <div className="w-6 h-6 rounded-lg bg-brand-100 flex items-center justify-center text-brand-600">
-                          <Workflow className="w-3.5 h-3.5" aria-hidden="true" />
-                        </div>
-                        <div className="h-2 w-2/3 rounded-full bg-brand-200" />
-                        <div className="h-1.5 w-1/2 rounded-full bg-brand-100" />
-                      </div>
-                      <div className="rounded-xl bg-bg-alt border border-border p-3 space-y-2">
-                        <div className="w-6 h-6 rounded-lg bg-brand-100 flex items-center justify-center text-brand-600">
-                          <ShieldCheck
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <div className="h-2 w-2/3 rounded-full bg-brand-200" />
-                        <div className="h-1.5 w-1/2 rounded-full bg-brand-100" />
-                      </div>
-                    </div>
-
-                    {/* Abstract chart SVG */}
-                    <div className="rounded-2xl border border-border bg-bg-alt/70 p-3.5">
-                      <svg
-                        viewBox="0 0 320 110"
-                        className="w-full h-24 sm:h-28"
-                        role="img"
-                        aria-label="Minh họa giao diện tổng quan hệ thống ERP"
-                      >
-                        <defs>
-                          <linearGradient
-                            id="heroAreaGrad"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor="#417CBF"
-                              stopOpacity="0.28"
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor="#2BB8D6"
-                              stopOpacity="0.02"
-                            />
-                          </linearGradient>
-                          <linearGradient
-                            id="heroLineGrad"
-                            x1="0"
-                            y1="0"
-                            x2="1"
-                            y2="0"
-                          >
-                            <stop offset="0%" stopColor="#417CBF" />
-                            <stop offset="100%" stopColor="#2BB8D6" />
-                          </linearGradient>
-                        </defs>
-
-                        {/* Horizontal grid lines */}
-                        <line
-                          x1="8"
-                          y1="22"
-                          x2="312"
-                          y2="22"
-                          stroke="#E2EAF5"
-                          strokeDasharray="4 4"
-                        />
-                        <line
-                          x1="8"
-                          y1="54"
-                          x2="312"
-                          y2="54"
-                          stroke="#E2EAF5"
-                          strokeDasharray="4 4"
-                        />
-                        <line
-                          x1="8"
-                          y1="86"
-                          x2="312"
-                          y2="86"
-                          stroke="#E2EAF5"
-                          strokeDasharray="4 4"
-                        />
-
-                        {/* Area + smooth curve */}
-                        <path
-                          d="M12 88 C 52 84, 72 60, 108 62 C 144 64, 168 38, 204 42 C 240 46, 268 18, 308 16 L 308 98 L 12 98 Z"
-                          fill="url(#heroAreaGrad)"
-                        />
-                        <path
-                          d="M12 88 C 52 84, 72 60, 108 62 C 144 64, 168 38, 204 42 C 240 46, 268 18, 308 16"
-                          fill="none"
-                          stroke="url(#heroLineGrad)"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                        />
-                        <circle cx="108" cy="62" r="4" fill="#417CBF" />
-                        <circle cx="204" cy="42" r="4" fill="#417CBF" />
-                        <circle
-                          cx="308"
-                          cy="16"
-                          r="5"
-                          fill="#2BB8D6"
-                          stroke="#FFFFFF"
-                          strokeWidth="2"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Floating solution chips (ERP, DMS, E.Commerce, WMS) */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
-                  {HERO_CONTENT.coreChips.map((chip, idx) => (
-                    <div
-                      key={chip}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
-                        idx === 0
-                          ? "bg-brand-600 text-white border-brand-600 shadow-sm"
-                          : "bg-white text-brand-700 border-brand-200 shadow-xs"
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          idx === 0 ? "bg-accent-cyan" : "bg-brand-500"
-                        }`}
-                      />
-                      <span>{chip}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+                <textPath href="#hero-slogan-circle">
+                  HDQ SOLUTION · CHUYỂN ĐỔI SỐ ·
+                </textPath>
+              </text>
+            </svg>
           </div>
         </div>
 
-        {/* Infinite marquee of 6 service names */}
-        <div className="mt-14 pt-6 border-t border-border/80">
+        {/* Centered Hero Composition */}
+        <div className="relative z-20 mx-auto max-w-4xl text-center space-y-6 pt-2 pb-12 sm:pb-16">
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs sm:text-sm font-semibold">
+            <span
+              aria-hidden="true"
+              className="inline-block w-2.5 h-2.5 bg-gradient-to-r from-brand-600 to-accent-cyan hdq-slant"
+            />
+            <span>{HERO_CONTENT.badge}</span>
+          </div>
+
+          <h1
+            ref={headingRef}
+            className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-ink leading-[1.24] py-1"
+          >
+            Giải pháp công nghệ thông tin &amp;{" "}
+            <span className="hero-pill-wrap relative inline-block px-3 py-0.5 mx-0.5 rounded-2xl bg-brand-600 text-white overflow-hidden align-baseline">
+              <span
+                aria-hidden="true"
+                className="hero-pill-bg absolute inset-0 bg-brand-600"
+              />
+              <span className="relative z-10">Chuyển đổi số</span>
+            </span>{" "}
+            doanh nghiệp
+          </h1>
+
+          <p className="mx-auto text-base sm:text-lg lg:text-xl text-muted leading-relaxed max-w-2xl">
+            {HERO_CONTENT.description}
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+            <a
+              href={HERO_CONTENT.primaryCta.href}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm sm:text-base shadow-soft transition-colors"
+            >
+              <span>{HERO_CONTENT.primaryCta.label}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </a>
+
+            <a
+              href={HERO_CONTENT.secondaryCta.href}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 font-semibold text-sm sm:text-base transition-colors"
+            >
+              <span>{HERO_CONTENT.secondaryCta.label}</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Partial dial peeking at bottom of Hero, unclipped apex & flush on divider */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 mx-auto max-w-md flex flex-col items-center pointer-events-none"
+        >
+          <span className="mb-1 px-3.5 py-1 rounded-full bg-brand-800 text-white text-xs font-bold tracking-wider">
+            CUỘN XUỐNG
+          </span>
+          <svg
+            viewBox="0 0 360 96"
+            className="w-72 sm:w-96 h-20 sm:h-24 block"
+          >
+            <path
+              d="M 41.436 96 A 160 160 0 0 1 318.564 96"
+              fill="#F5F9FE"
+              stroke="#C5DCF3"
+              strokeWidth="2"
+            />
+            {/* Symmetric ticks inside the arc centered at (180, 176), r=160 */}
+            <line
+              x1="180"
+              y1="26"
+              x2="180"
+              y2="40"
+              stroke="#2F62A1"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="147.5"
+              y1="29.5"
+              x2="150.5"
+              y2="43"
+              stroke="#99C0EA"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="212.5"
+              y1="29.5"
+              x2="209.5"
+              y2="43"
+              stroke="#99C0EA"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="116.6"
+              y1="40"
+              x2="122.5"
+              y2="52.5"
+              stroke="#99C0EA"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="243.4"
+              y1="40"
+              x2="237.5"
+              y2="52.5"
+              stroke="#99C0EA"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Infinite marquee of 6 service names (flush under dial) */}
+        <div className="relative z-20 pt-6 border-t border-border/80 bg-bg">
           <div className="marquee-wrap relative overflow-hidden">
             <div
               aria-hidden="true"

@@ -8,6 +8,7 @@ import { SplitText } from "gsap/SplitText";
 import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { Draggable } from "gsap/Draggable";
 import { InertiaPlugin } from "gsap/InertiaPlugin";
+import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 
 let registered = false;
 
@@ -20,7 +21,8 @@ export function ensureGsapRegistered() {
     SplitText,
     DrawSVGPlugin,
     Draggable,
-    InertiaPlugin
+    InertiaPlugin,
+    MotionPathPlugin
   );
   registered = true;
 }
@@ -34,4 +36,5 @@ export {
   DrawSVGPlugin,
   Draggable,
   InertiaPlugin,
+  MotionPathPlugin,
 };

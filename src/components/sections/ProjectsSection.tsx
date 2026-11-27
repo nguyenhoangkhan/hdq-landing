@@ -10,6 +10,7 @@ import React, {
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { PROJECTS_CONTENT } from "@/content/projects";
+import { MaskedHeading } from "@/components/ui/MaskedHeading";
 import {
   CaseStudyMockup,
   TemplateThumbnail,
@@ -57,7 +58,6 @@ export function ProjectsSection() {
   const stackRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const dragPillRef = useRef<HTMLDivElement | null>(null);
   const wasDraggedRef = useRef(false);
   const draggableRef = useRef<Draggable | null>(null);
 
@@ -75,7 +75,6 @@ export function ProjectsSection() {
   );
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
-  const [showDragPill, setShowDragPill] = useState(false);
 
   const filteredTemplates = useMemo(() => {
     if (activeCategory === PROJECTS_CONTENT.templatesSection.allCategoryLabel) {
@@ -285,21 +284,11 @@ export function ProjectsSection() {
     });
   };
 
-  const handleRailPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || !dragPillRef.current || !railRef.current) {
-      return;
-    }
-    const rect = railRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    dragPillRef.current.style.transform = `translate3d(${x + 14}px, ${y + 14}px, 0)`;
-  };
-
   return (
     <section
       id="du-an"
       ref={sectionRef}
-      className="relative bg-bg-alt py-20 sm:py-24 lg:py-28 border-b border-border overflow-x-clip"
+      className="relative bg-[#EBF3FC] py-20 sm:py-24 lg:py-28 overflow-x-clip"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Part A: Case Studies */}
@@ -311,9 +300,9 @@ export function ProjectsSection() {
             />
             <span>{PROJECTS_CONTENT.eyebrow}</span>
           </div>
-          <h2 className="mt-3 text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-ink">
+          <MaskedHeading className="mt-3 text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-ink">
             {PROJECTS_CONTENT.heading}
-          </h2>
+          </MaskedHeading>
           <p className="mt-3 text-base sm:text-lg text-muted">
             {PROJECTS_CONTENT.subtitle}
           </p>
@@ -325,6 +314,7 @@ export function ProjectsSection() {
             return (
               <article
                 key={study.id}
+                data-cursor="Xem"
                 ref={(el) => {
                   cardRefs.current[idx] = el;
                 }}
@@ -494,79 +484,66 @@ export function ProjectsSection() {
           <div className="relative mt-8">
             <div
               ref={railRef}
+              data-cursor="Kéo"
               tabIndex={0}
               role="region"
               aria-label="Danh sách mẫu giao diện thiết kế"
               onScroll={updateRailBounds}
-              onPointerEnter={(e) => {
-                if (e.pointerType === "mouse") setShowDragPill(true);
-              }}
-              onPointerLeave={() => setShowDragPill(false)}
-              onPointerMove={handleRailPointerMove}
               onClickCapture={(e) => {
                 if (wasDraggedRef.current) {
                   e.preventDefault();
                   e.stopPropagation();
                 }
               }}
-              className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 select-none cursor-grab active:cursor-grabbing focus-visible:outline-2"
+              className="overflow-x-auto snap-x snap-mandatory pb-4 select-none cursor-grab active:cursor-grabbing focus-visible:outline-2"
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                {filteredTemplates.map((tpl) => (
-                  <motion.article
-                    key={tpl.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.22 }}
-                    className="w-[290px] sm:w-[340px] shrink-0 snap-start rounded-2xl border border-border bg-white p-5 shadow-soft flex flex-col justify-between"
-                  >
-                    <div>
-                      <TemplateThumbnail variant={tpl.variant} />
-                      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="font-semibold text-brand-700">
-                          {tpl.industry}
-                        </span>
-                        <span className="text-muted">·</span>
-                        <span className="font-medium text-muted">
-                          {tpl.category}
-                        </span>
+              <div className="flex gap-5 w-max">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {filteredTemplates.map((tpl) => (
+                    <motion.article
+                      key={tpl.id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.22 }}
+                      className="w-[290px] sm:w-[340px] shrink-0 snap-start rounded-2xl border border-border bg-white p-5 shadow-soft flex flex-col justify-between"
+                    >
+                      <div>
+                        <TemplateThumbnail variant={tpl.variant} />
+                        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="font-semibold text-brand-700">
+                            {tpl.industry}
+                          </span>
+                          <span className="text-muted">·</span>
+                          <span className="font-medium text-muted">
+                            {tpl.category}
+                          </span>
+                        </div>
+
+                        <h4 className="mt-2 text-base font-bold text-ink leading-snug">
+                          {tpl.title}
+                        </h4>
+
+                        <p className="mt-2 text-xs sm:text-sm text-muted leading-relaxed">
+                          {tpl.description}
+                        </p>
                       </div>
 
-                      <h4 className="mt-2 text-base font-bold text-ink leading-snug">
-                        {tpl.title}
-                      </h4>
-
-                      <p className="mt-2 text-xs sm:text-sm text-muted leading-relaxed">
-                        {tpl.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-border flex flex-wrap gap-1.5">
-                      {tpl.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2.5 py-0.5 rounded-md bg-bg-alt border border-border text-xs font-medium text-brand-800"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </motion.article>
-                ))}
-              </AnimatePresence>
-            </div>
-
-            {/* Cursor-following "Kéo" label only over rail (never hides system cursor) */}
-            <div
-              ref={dragPillRef}
-              aria-hidden="true"
-              className={`pointer-events-none hidden lg:inline-flex items-center px-2.5 py-1 rounded-full bg-brand-800 text-white text-xs font-semibold shadow-md absolute top-0 left-0 z-30 transition-opacity duration-150 ${
-                showDragPill ? "opacity-95" : "opacity-0"
-              }`}
-            >
-              Kéo
+                      <div className="mt-4 pt-3 border-t border-border flex flex-wrap gap-1.5">
+                        {tpl.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2.5 py-0.5 rounded-md bg-bg-alt border border-border text-xs font-medium text-brand-800"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </motion.article>
+                  ))}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
 

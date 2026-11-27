@@ -79,12 +79,72 @@
 
 /* SplitText mask padding so Vietnamese stacked diacritics are never clipped */
 .split-line-mask {
-  padding-top: 0.12em;
-  padding-bottom: 0.16em;
-  margin-top: -0.12em;
-  margin-bottom: -0.16em;
+  padding-top: 0.14em;
+  padding-bottom: 0.18em;
+  margin-top: -0.14em;
+  margin-bottom: -0.18em;
 }
 
+/* Soft drifting cloud shadows (transform only) */
+@keyframes cloud-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(48px, -24px, 0) scale(1.06);
+  }
+}
+
+@keyframes cloud-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-44px, 28px, 0) scale(1.05);
+  }
+}
+
+.animate-cloud-a {
+  animation: cloud-drift-a 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-cloud-b {
+  animation: cloud-drift-b 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Rolling text hover */
+.roll-link {
+  position: relative;
+  display: inline-block;
+  height: 1.25em;
+  overflow: hidden;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+
+.roll-link-inner {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.roll-link-inner > span {
+  display: block;
+  height: 1.25em;
+  line-height: 1.25em;
+  white-space: nowrap;
+}
+
+.roll-link:hover .roll-link-inner,
+.roll-link:focus-visible .roll-link-inner {
+  transform: translate3d(0, -50%, 0);
+}
+
+/* Marquee */
 @keyframes marquee-scroll {
   0% {
     transform: translate3d(0, 0, 0);
@@ -104,8 +164,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee {
+  .animate-marquee,
+  .animate-cloud-a,
+  .animate-cloud-b {
     animation: none;
+    transform: none;
+  }
+
+  .roll-link-inner {
+    transition: none;
+  }
+
+  .roll-link:hover .roll-link-inner,
+  .roll-link:focus-visible .roll-link-inner {
     transform: none;
   }
 }
