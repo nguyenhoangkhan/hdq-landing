@@ -92,11 +92,7 @@ function ServiceBentoCard({
           onClick={() => requestQuoteWithSolution(item.preselectSolution)}
           className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:text-brand-700 transition-colors cursor-pointer"
         >
-          <span>
-            {item.preselectSolution
-              ? `Nhận báo giá ${item.preselectSolution}`
-              : SERVICES_CONTENT.ctaLabel}
-          </span>
+          <span>{item.buttonLabel}</span>
           <ArrowRight
             className="w-4 h-4 transition-transform group-hover:translate-x-1"
             aria-hidden="true"

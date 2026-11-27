@@ -1,5 +1,16 @@
 import type { SolutionKey } from "./services";
 
+export interface SolutionOption {
+  key: SolutionKey;
+  label: string;
+}
+
+export interface SolutionGroup {
+  id: string;
+  title: string;
+  options: SolutionOption[];
+}
+
 export const CONTACT_CONTENT = {
   eyebrow: "CHỈ MẤT 40 GIÂY ĐỂ LIÊN HỆ HDQ",
   heading: "Nhận phương án & Báo giá sơ bộ trong vòng 15 phút",
@@ -13,12 +24,30 @@ export const CONTACT_CONTENT = {
     "SLA phỏng vấn <15 phút",
   ],
   timerStartNote: "Bắt đầu khi bạn chọn",
-  solutions: [
-    { key: "ERP" as SolutionKey, label: "Hệ thống ERP" },
-    { key: "DMS" as SolutionKey, label: "Quản lý DMS" },
-    { key: "E.Commerce" as SolutionKey, label: "Sàn E.Commerce" },
-    { key: "WMS" as SolutionKey, label: "Quản lý Kho WMS" },
-  ],
+  solutionGroups: [
+    {
+      id: "management",
+      title: "Hệ thống quản trị",
+      options: [
+        { key: "ERP", label: "Hệ thống ERP" },
+        { key: "DMS", label: "Quản lý DMS" },
+        { key: "E.Commerce", label: "Sàn E.Commerce" },
+        { key: "WMS", label: "Quản lý Kho WMS" },
+      ],
+    },
+    {
+      id: "services",
+      title: "Dịch vụ khác",
+      options: [
+        { key: "Software", label: "Phần mềm & Portal" },
+        { key: "Data", label: "Dữ liệu & CSDL" },
+        { key: "Consulting", label: "Tư vấn giải pháp" },
+        { key: "RnD", label: "Nghiên cứu & Phát triển" },
+        { key: "AI", label: "AI & AI Marketing" },
+        { key: "Other", label: "Khác" },
+      ],
+    },
+  ] satisfies SolutionGroup[],
   steps: {
     step1Title: "Chọn nhanh giải pháp cần triển khai",
     step2Title: "Số điện thoại / Zalo nhận báo giá",

@@ -326,46 +326,49 @@ export function ContactSection() {
                         transition={{ duration: 0.2 }}
                         className="space-y-5"
                       >
-                        <fieldset>
-                          <legend className="text-base sm:text-lg font-bold text-ink">
+                        <div className="space-y-4">
+                          <p className="text-base sm:text-lg font-bold text-ink">
                             {CONTACT_CONTENT.steps.step1Title}
-                          </legend>
+                          </p>
 
-                          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {CONTACT_CONTENT.solutions.map((opt) => {
-                              const checked = selectedSolution === opt.key;
-                              return (
-                                <label
-                                  key={opt.key}
-                                  className={`flex items-center justify-between gap-3 rounded-2xl border p-4 cursor-pointer transition-all ${
-                                    checked
-                                      ? "border-brand-600 bg-brand-50/70 ring-2 ring-brand-600/20"
-                                      : "border-border bg-bg-alt/50 hover:border-brand-300"
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-3">
-                                    <input
-                                      type="radio"
-                                      name="solution"
-                                      value={opt.key}
-                                      checked={checked}
-                                      onChange={() =>
-                                        handleSelectSolution(opt.key)
-                                      }
-                                      className="h-4 w-4 accent-brand-600"
-                                    />
-                                    <span className="text-sm sm:text-base font-semibold text-ink">
-                                      {opt.label}
-                                    </span>
-                                  </div>
-                                  <span className="text-xs font-bold text-brand-600">
-                                    {opt.key}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </fieldset>
+                          {CONTACT_CONTENT.solutionGroups.map((group) => (
+                            <fieldset key={group.id} className="space-y-2.5">
+                              <legend className="text-xs font-bold uppercase tracking-wider text-brand-700">
+                                {group.title}
+                              </legend>
+
+                              <div className="grid grid-cols-2 gap-2.5">
+                                {group.options.map((opt) => {
+                                  const checked = selectedSolution === opt.key;
+                                  return (
+                                    <label
+                                      key={opt.key}
+                                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 cursor-pointer transition-colors ${
+                                        checked
+                                          ? "border-brand-600 bg-brand-50/80 ring-2 ring-brand-600/20"
+                                          : "border-border bg-bg-alt/50 hover:border-brand-300"
+                                      }`}
+                                    >
+                                      <input
+                                        type="radio"
+                                        name="solution"
+                                        value={opt.key}
+                                        checked={checked}
+                                        onChange={() =>
+                                          handleSelectSolution(opt.key)
+                                        }
+                                        className="h-4 w-4 shrink-0 accent-brand-600"
+                                      />
+                                      <span className="text-xs sm:text-sm font-semibold text-ink leading-snug">
+                                        {opt.label}
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </fieldset>
+                          ))}
+                        </div>
 
                         {stepError && (
                           <p

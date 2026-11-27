@@ -68,7 +68,10 @@ export async function POST(request: Request) {
 
   if (!isValidSolution(body.solution)) {
     return NextResponse.json(
-      { error: "Vui lòng chọn giải pháp hợp lệ (ERP, DMS, E.Commerce hoặc WMS)." },
+      {
+        error:
+          "Vui lòng chọn giải pháp hợp lệ (ERP, DMS, E.Commerce, WMS, Phần mềm & Portal, Dữ liệu & CSDL, Tư vấn giải pháp, Nghiên cứu & Phát triển, AI & AI Marketing hoặc Khác).",
+      },
       { status: 400 }
     );
   }

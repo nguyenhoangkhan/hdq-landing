@@ -24,19 +24,38 @@ export function HeroSection() {
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         if (headingRef.current) {
+          const pill = headingRef.current.querySelector(".hero-pill-bg");
+          if (pill) {
+            gsap.set(pill, { scaleX: 0, transformOrigin: "left center" });
+          }
+
           SplitText.create(headingRef.current, {
-            type: "lines,words",
+            type: "lines",
             linesClass: "split-line-mask",
             mask: "lines",
+            ignore: ".hero-pill-wrap",
             autoSplit: true,
             onSplit(self) {
-              return gsap.from(self.words, {
+              const tl = gsap.timeline();
+              tl.from(self.lines, {
                 yPercent: 110,
                 opacity: 0,
                 duration: 0.65,
-                stagger: 0.035,
+                stagger: 0.1,
                 ease: "power3.out",
               });
+              if (pill) {
+                tl.to(
+                  pill,
+                  {
+                    scaleX: 1,
+                    duration: 0.45,
+                    ease: "power2.out",
+                  },
+                  "-=0.18"
+                );
+              }
+              return tl;
             },
           });
         }
@@ -128,9 +147,17 @@ export function HeroSection() {
 
             <h1
               ref={headingRef}
-              className="text-3xl sm:text-4xl lg:text-5xl xl:text-[3.25rem] font-bold tracking-tight text-ink leading-[1.2] py-1"
+              className="text-3xl sm:text-4xl lg:text-5xl xl:text-[3.15rem] font-bold tracking-tight text-ink leading-[1.28] py-1"
             >
-              {HERO_CONTENT.heading}
+              Giải pháp công nghệ thông tin &amp;{" "}
+              <span className="hero-pill-wrap relative inline-block px-2.5 py-0.5 mx-0.5 rounded-xl bg-brand-600 text-white overflow-hidden align-baseline">
+                <span
+                  aria-hidden="true"
+                  className="hero-pill-bg absolute inset-0 bg-brand-600"
+                />
+                <span className="relative z-10">Chuyển đổi số</span>
+              </span>{" "}
+              doanh nghiệp
             </h1>
 
             <p className="text-base sm:text-lg text-muted leading-relaxed max-w-xl">

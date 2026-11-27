@@ -5,6 +5,12 @@ export const ALLOWED_SOLUTIONS: readonly SolutionKey[] = [
   "DMS",
   "E.Commerce",
   "WMS",
+  "Software",
+  "Data",
+  "Consulting",
+  "RnD",
+  "AI",
+  "Other",
 ];
 
 export const MAX_NOTE_LENGTH = 1000;

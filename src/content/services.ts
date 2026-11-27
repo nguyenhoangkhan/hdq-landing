@@ -1,4 +1,14 @@
-export type SolutionKey = "ERP" | "DMS" | "E.Commerce" | "WMS";
+export type SolutionKey =
+  | "ERP"
+  | "DMS"
+  | "E.Commerce"
+  | "WMS"
+  | "Software"
+  | "Data"
+  | "Consulting"
+  | "RnD"
+  | "AI"
+  | "Other";
 
 export interface ServiceItem {
   id: string;
@@ -6,7 +16,8 @@ export interface ServiceItem {
   title: string;
   description: string;
   icon: "code" | "shopping-bag" | "database" | "compass" | "flask" | "sparkles";
-  preselectSolution?: SolutionKey;
+  preselectSolution: SolutionKey;
+  buttonLabel: string;
   featured?: boolean;
 }
 
@@ -24,7 +35,8 @@ export const SERVICES_CONTENT = {
       description:
         "Xây dựng phần mềm doanh nghiệp, phát triển ứng dụng web chuyên biệt và cổng thông tin nội bộ tích hợp quy trình làm việc chuẩn hóa.",
       icon: "code",
-      preselectSolution: "ERP",
+      preselectSolution: "Software",
+      buttonLabel: "Nhận báo giá Phần mềm & Portal",
       featured: true,
     },
     {
@@ -35,6 +47,7 @@ export const SERVICES_CONTENT = {
         "Thiết kế website bán hàng B2B / B2C chuẩn SEO, tối ưu tỷ lệ chuyển đổi, tích hợp cổng thanh toán online và tự động hóa đơn hàng.",
       icon: "shopping-bag",
       preselectSolution: "E.Commerce",
+      buttonLabel: "Nhận báo giá E.Commerce",
       featured: true,
     },
     {
@@ -44,6 +57,8 @@ export const SERVICES_CONTENT = {
       description:
         "Tối ưu hạ tầng lưu trữ, thiết lập cơ sở dữ liệu quan hệ, sao lưu tự động và xây dựng báo cáo phân tích dữ liệu cho cấp quản lý.",
       icon: "database",
+      preselectSolution: "Data",
+      buttonLabel: "Nhận báo giá Dữ liệu & CSDL",
     },
     {
       id: "tu-van",
@@ -52,6 +67,8 @@ export const SERVICES_CONTENT = {
       description:
         "Tư vấn lựa chọn giải pháp phần mềm thương mại, đại lý ủy quyền sản phẩm công nghệ và hỗ trợ thẩm định kỹ thuật.",
       icon: "compass",
+      preselectSolution: "Consulting",
+      buttonLabel: "Nhận báo giá Tư vấn giải pháp",
     },
     {
       id: "rd",
@@ -60,6 +77,8 @@ export const SERVICES_CONTENT = {
       description:
         "Nghiên cứu thử nghiệm công nghệ mới, phát triển giải pháp PoC và cải tiến quy trình công nghệ cho doanh nghiệp.",
       icon: "flask",
+      preselectSolution: "RnD",
+      buttonLabel: "Nhận báo giá R&D",
     },
     {
       id: "ai-marketing",
@@ -68,6 +87,8 @@ export const SERVICES_CONTENT = {
       description:
         "Ứng dụng mô hình trí tuệ nhân tạo (AI), tự động hóa kịch bản nội dung và cá nhân hóa quy trình Marketing cho doanh nghiệp.",
       icon: "sparkles",
+      preselectSolution: "AI",
+      buttonLabel: "Nhận báo giá AI & AI Marketing",
     },
   ] satisfies ServiceItem[],
 } as const;

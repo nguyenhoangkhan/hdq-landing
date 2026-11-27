@@ -1,14 +1,20 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { PROJECTS_CONTENT, type CaseStudyMetric } from "@/content/projects";
+import { PROJECTS_CONTENT } from "@/content/projects";
 import {
   CaseStudyMockup,
   TemplateThumbnail,
 } from "@/components/sections/ProjectMockups";
-import { ensureGsapRegistered, gsap, useGSAP } from "@/lib/gsap";
+import { Draggable, ensureGsapRegistered, gsap, useGSAP } from "@/lib/gsap";
 
 const CARD_THEMES = [
   {
@@ -23,15 +29,15 @@ const CARD_THEMES = [
     techTag: "bg-brand-50/80 border-border text-brand-800",
   },
   {
-    card: "bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 border-brand-600 text-white",
-    badge: "bg-white/15 border-white/25 text-white",
-    partner: "text-brand-100",
-    desc: "text-white/90",
-    metricBox: "bg-white/10 border-white/20 backdrop-blur-xs",
+    card: "bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 border-brand-700 text-white",
+    badge: "bg-[#1B314E] border-[#3D6599] text-white",
+    partner: "text-brand-50",
+    desc: "text-brand-50",
+    metricBox: "bg-[#1B314E] border-[#3D6599]",
     metricVal: "text-white",
-    metricLabel: "text-brand-100",
-    techLabel: "text-brand-100",
-    techTag: "bg-white/15 border-white/20 text-white",
+    metricLabel: "text-brand-50",
+    techLabel: "text-brand-50",
+    techTag: "bg-[#1B314E] border-[#3D6599] text-white",
   },
   {
     card: "bg-gradient-to-br from-[#F2F7FC] to-[#E3EEF9] border-brand-200 text-ink",
@@ -50,7 +56,10 @@ export function ProjectsSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stackRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
-  const metricRefs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const dragPillRef = useRef<HTMLDivElement | null>(null);
+  const wasDraggedRef = useRef(false);
+  const draggableRef = useRef<Draggable | null>(null);
 
   const categories = useMemo(() => {
     const unique = Array.from(
@@ -64,6 +73,9 @@ export function ProjectsSection() {
   const [activeCategory, setActiveCategory] = useState<string>(
     PROJECTS_CONTENT.templatesSection.allCategoryLabel
   );
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(true);
+  const [showDragPill, setShowDragPill] = useState(false);
 
   const filteredTemplates = useMemo(() => {
     if (activeCategory === PROJECTS_CONTENT.templatesSection.allCategoryLabel) {
@@ -74,45 +86,22 @@ export function ProjectsSection() {
     );
   }, [activeCategory]);
 
+  const updateRailBounds = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    setCanScrollPrev(rail.scrollLeft > 4);
+    setCanScrollNext(rail.scrollLeft < maxScroll - 4);
+  }, []);
+
+  // Case study stacking & mockup entrance (NO count-up animations)
   useGSAP(
     () => {
       ensureGsapRegistered();
 
       const mm = gsap.matchMedia();
 
-      // Count-up metrics & mockup entrance animations
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        PROJECTS_CONTENT.caseStudies.forEach((study) => {
-          (study.metrics as readonly CaseStudyMetric[]).forEach(
-            (metric, mIdx) => {
-              const key = `${study.id}-${mIdx}`;
-              const el = metricRefs.current[key];
-              if (!el) return;
-
-              const counter = { val: 0 };
-              const decimals = metric.decimals ?? 0;
-
-              gsap.to(counter, {
-                val: metric.value,
-                duration: 1.35,
-                ease: "power2.out",
-                scrollTrigger: {
-                  trigger: el,
-                  start: "top 90%",
-                  once: true,
-                },
-                onUpdate: () => {
-                  const formatted =
-                    decimals > 0
-                      ? counter.val.toFixed(decimals)
-                      : Math.round(counter.val).toString();
-                  el.textContent = `${metric.prefix ?? ""}${formatted}${metric.suffix ?? ""}`;
-                },
-              });
-            }
-          );
-        });
-
         cardRefs.current.forEach((card) => {
           if (!card) return;
           const stage = card.querySelector(".mockup-stage");
@@ -131,7 +120,6 @@ export function ProjectsSection() {
         });
       });
 
-      // Stacking cards pin on desktop only when viewport height fits the card
       mm.add(
         "(min-width: 1024px) and (min-height: 680px) and (prefers-reduced-motion: no-preference)",
         () => {
@@ -154,7 +142,6 @@ export function ProjectsSection() {
             const nextCard = cards[index + 1];
             const scrim = card.querySelector(".stack-scrim");
 
-            // Scale only on the card itself (never reduce card opacity so text underneath never bleeds through)
             gsap.to(card, {
               scale: 0.94,
               ease: "none",
@@ -196,6 +183,117 @@ export function ProjectsSection() {
     },
     { scope: sectionRef }
   );
+
+  // Drag gallery with GSAP Draggable (scrollLeft + Inertia) on fine pointers
+  useGSAP(
+    () => {
+      ensureGsapRegistered();
+      const rail = railRef.current;
+      if (!rail) return;
+
+      const mm = gsap.matchMedia();
+      mm.add(
+        "(pointer: fine) and (prefers-reduced-motion: no-preference)",
+        () => {
+          const instances = Draggable.create(rail, {
+            type: "scrollLeft",
+            inertia: true,
+            edgeResistance: 0.75,
+            dragClickables: false,
+            onPress() {
+              wasDraggedRef.current = false;
+            },
+            onDragStart() {
+              wasDraggedRef.current = true;
+              rail.style.scrollSnapType = "none";
+            },
+            onDragEnd() {
+              updateRailBounds();
+            },
+            onThrowUpdate() {
+              updateRailBounds();
+            },
+            onThrowComplete() {
+              rail.style.scrollSnapType = "";
+              updateRailBounds();
+              window.setTimeout(() => {
+                wasDraggedRef.current = false;
+              }, 40);
+            },
+            onRelease() {
+              if (!this.isThrowing) {
+                rail.style.scrollSnapType = "";
+                window.setTimeout(() => {
+                  wasDraggedRef.current = false;
+                }, 40);
+              }
+            },
+          });
+
+          draggableRef.current = instances[0] ?? null;
+
+          return () => {
+            draggableRef.current?.kill();
+            draggableRef.current = null;
+            rail.style.scrollSnapType = "";
+          };
+        }
+      );
+    },
+    { scope: sectionRef, dependencies: [filteredTemplates.length] }
+  );
+
+  // Reset rail to start and update bounds when filter changes or window resizes
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      updateRailBounds();
+      draggableRef.current?.update(true);
+    });
+
+    const onResize = () => {
+      updateRailBounds();
+      draggableRef.current?.update(true);
+    };
+
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [activeCategory, filteredTemplates.length, updateRailBounds]);
+
+  const handleCategoryChange = (category: string) => {
+    setActiveCategory(category);
+    if (railRef.current) {
+      railRef.current.scrollTo({ left: 0, behavior: "auto" });
+    }
+  };
+
+  const scrollRailBy = (direction: -1 | 1) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const step = Math.min(360, rail.clientWidth * 0.85);
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    rail.scrollBy({
+      left: direction * step,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  };
+
+  const handleRailPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !dragPillRef.current || !railRef.current) {
+      return;
+    }
+    const rect = railRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    dragPillRef.current.style.transform = `translate3d(${x + 14}px, ${y + 14}px, 0)`;
+  };
 
   return (
     <section
@@ -247,7 +345,9 @@ export function ProjectsSection() {
                       >
                         {study.category}
                       </span>
-                      <span className={`text-xs sm:text-sm font-medium ${theme.partner}`}>
+                      <span
+                        className={`text-xs sm:text-sm font-medium ${theme.partner}`}
+                      >
                         {study.partner}
                       </span>
                     </div>
@@ -256,27 +356,26 @@ export function ProjectsSection() {
                       {study.title}
                     </h3>
 
-                    <p className={`text-sm sm:text-base leading-relaxed ${theme.desc}`}>
+                    <p
+                      className={`text-sm sm:text-base leading-relaxed ${theme.desc}`}
+                    >
                       {study.description}
                     </p>
 
-                    {/* 3 Larger Metrics */}
-                    <div className="grid grid-cols-3 gap-3 pt-1">
-                      {study.metrics.map((metric, mIdx) => (
+                    {/* 3 Exact Static Metrics (fit cleanly at 360-390px) */}
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
+                      {study.metrics.map((metric) => (
                         <div
                           key={metric.label}
-                          className={`rounded-2xl border p-3.5 sm:p-4 ${theme.metricBox}`}
+                          className={`rounded-2xl border p-3 sm:p-4 min-w-0 ${theme.metricBox}`}
                         >
                           <span
-                            ref={(el) => {
-                              metricRefs.current[`${study.id}-${mIdx}`] = el;
-                            }}
-                            className={`block text-2xl sm:text-3xl lg:text-[2rem] font-bold tracking-tight ${theme.metricVal}`}
+                            className={`block text-lg sm:text-2xl lg:text-[1.9rem] font-bold tracking-tight ${theme.metricVal}`}
                           >
                             {metric.display}
                           </span>
                           <span
-                            className={`mt-1.5 block text-[11px] sm:text-xs leading-snug ${theme.metricLabel}`}
+                            className={`mt-1.5 block text-xs leading-snug ${theme.metricLabel}`}
                           >
                             {metric.label}
                           </span>
@@ -286,7 +385,9 @@ export function ProjectsSection() {
 
                     {/* Tech tags */}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <span className={`text-xs font-semibold mr-1 ${theme.techLabel}`}>
+                      <span
+                        className={`text-xs font-semibold mr-1 ${theme.techLabel}`}
+                      >
                         Công nghệ:
                       </span>
                       {study.tech.map((t) => (
@@ -309,22 +410,46 @@ export function ProjectsSection() {
           })}
         </div>
 
-        {/* Part B: 8 Templates Showcase */}
+        {/* Part B: 8 Templates Drag Gallery */}
         <div className="mt-20 sm:mt-24">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-wider text-brand-600">
-              <span
-                aria-hidden="true"
-                className="w-2 h-2 bg-brand-600 hdq-slant"
-              />
-              <span>{PROJECTS_CONTENT.templatesSection.eyebrow}</span>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-wider text-brand-600">
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 bg-brand-600 hdq-slant"
+                />
+                <span>{PROJECTS_CONTENT.templatesSection.eyebrow}</span>
+              </div>
+              <h3 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-ink">
+                {PROJECTS_CONTENT.templatesSection.heading}
+              </h3>
+              <p className="mt-3 text-base text-muted leading-relaxed">
+                {PROJECTS_CONTENT.templatesSection.subtitle}
+              </p>
             </div>
-            <h3 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-ink">
-              {PROJECTS_CONTENT.templatesSection.heading}
-            </h3>
-            <p className="mt-3 text-base text-muted leading-relaxed">
-              {PROJECTS_CONTENT.templatesSection.subtitle}
-            </p>
+
+            {/* Prev / Next rail controls */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => scrollRailBy(-1)}
+                disabled={!canScrollPrev}
+                aria-label="Mẫu giao diện trước"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-border bg-white text-ink hover:bg-brand-50 hover:border-brand-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollRailBy(1)}
+                disabled={!canScrollNext}
+                aria-label="Mẫu giao diện tiếp theo"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-border bg-white text-ink hover:bg-brand-50 hover:border-brand-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {/* Filter Tabs */}
@@ -341,7 +466,7 @@ export function ProjectsSection() {
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  onClick={() => setActiveCategory(category)}
+                  onClick={() => handleCategoryChange(category)}
                   className={`relative px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isSelected
                       ? "text-white"
@@ -365,70 +490,98 @@ export function ProjectsSection() {
             })}
           </div>
 
-          {/* Templates Grid */}
-          <motion.div
-            layout
-            className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {filteredTemplates.map((tpl) => (
-                <motion.article
-                  key={tpl.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.96 }}
-                  transition={{ duration: 0.22 }}
-                  className="rounded-2xl border border-border bg-white p-5 shadow-soft flex flex-col justify-between"
-                >
-                  <div>
-                    <TemplateThumbnail variant={tpl.variant} />
-                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-brand-600">
-                        {tpl.industry}
-                      </span>
-                      <span className="text-muted text-[11px]">·</span>
-                      <span className="text-[11px] font-medium text-muted">
-                        {tpl.category}
-                      </span>
+          {/* Horizontal Drag Rail */}
+          <div className="relative mt-8">
+            <div
+              ref={railRef}
+              tabIndex={0}
+              role="region"
+              aria-label="Danh sách mẫu giao diện thiết kế"
+              onScroll={updateRailBounds}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") setShowDragPill(true);
+              }}
+              onPointerLeave={() => setShowDragPill(false)}
+              onPointerMove={handleRailPointerMove}
+              onClickCapture={(e) => {
+                if (wasDraggedRef.current) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 select-none cursor-grab active:cursor-grabbing focus-visible:outline-2"
+            >
+              <AnimatePresence mode="popLayout" initial={false}>
+                {filteredTemplates.map((tpl) => (
+                  <motion.article
+                    key={tpl.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.22 }}
+                    className="w-[290px] sm:w-[340px] shrink-0 snap-start rounded-2xl border border-border bg-white p-5 shadow-soft flex flex-col justify-between"
+                  >
+                    <div>
+                      <TemplateThumbnail variant={tpl.variant} />
+                      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="font-semibold text-brand-700">
+                          {tpl.industry}
+                        </span>
+                        <span className="text-muted">·</span>
+                        <span className="font-medium text-muted">
+                          {tpl.category}
+                        </span>
+                      </div>
+
+                      <h4 className="mt-2 text-base font-bold text-ink leading-snug">
+                        {tpl.title}
+                      </h4>
+
+                      <p className="mt-2 text-xs sm:text-sm text-muted leading-relaxed">
+                        {tpl.description}
+                      </p>
                     </div>
 
-                    <h4 className="mt-2 text-base font-bold text-ink leading-snug">
-                      {tpl.title}
-                    </h4>
+                    <div className="mt-4 pt-3 border-t border-border flex flex-wrap gap-1.5">
+                      {tpl.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2.5 py-0.5 rounded-md bg-bg-alt border border-border text-xs font-medium text-brand-800"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </motion.article>
+                ))}
+              </AnimatePresence>
+            </div>
 
-                    <p className="mt-2 text-xs sm:text-sm text-muted leading-relaxed">
-                      {tpl.description}
-                    </p>
-                  </div>
+            {/* Cursor-following "Kéo" label only over rail (never hides system cursor) */}
+            <div
+              ref={dragPillRef}
+              aria-hidden="true"
+              className={`pointer-events-none hidden lg:inline-flex items-center px-2.5 py-1 rounded-full bg-brand-800 text-white text-xs font-semibold shadow-md absolute top-0 left-0 z-30 transition-opacity duration-150 ${
+                showDragPill ? "opacity-95" : "opacity-0"
+              }`}
+            >
+              Kéo
+            </div>
+          </div>
 
-                  <div className="mt-4 pt-3 border-t border-border flex flex-wrap gap-1.5">
-                    {tpl.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded-md bg-bg-alt border border-border text-[11px] font-medium text-brand-800"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </motion.article>
-              ))}
-            </AnimatePresence>
-          </motion.div>
-
-          <p className="mt-5 text-xs sm:text-sm italic text-muted">
+          <p className="mt-3 text-xs sm:text-sm italic text-muted">
             {PROJECTS_CONTENT.templatesSection.disclaimer}
           </p>
         </div>
 
-        {/* Part C: Bottom CTA */}
-        <div className="mt-16 rounded-3xl bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500 p-8 sm:p-10 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        {/* Part C: Bottom CTA (AA contrast >= 4.5:1 across entire gradient) */}
+        <div className="mt-16 rounded-3xl bg-gradient-to-r from-brand-800 via-brand-700 to-brand-600 p-8 sm:p-10 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <h3 className="text-2xl sm:text-3xl font-bold leading-snug">
               {PROJECTS_CONTENT.bottomCta.heading}
             </h3>
-            <p className="mt-2.5 text-sm sm:text-base text-white/85 leading-relaxed">
+            <p className="mt-2.5 text-sm sm:text-base text-brand-50 leading-relaxed">
               {PROJECTS_CONTENT.bottomCta.description}
             </p>
           </div>

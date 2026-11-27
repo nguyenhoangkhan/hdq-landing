@@ -56,8 +56,10 @@ export function useAppInteraction() {
  */
 function SmootherInitializer({
   smootherRef,
+  programmaticFocusRef,
 }: {
   smootherRef: React.MutableRefObject<ScrollSmoother | null>;
+  programmaticFocusRef: React.MutableRefObject<boolean>;
 }) {
   useGSAP(() => {
     ensureGsapRegistered();
@@ -84,6 +86,11 @@ function SmootherInitializer({
             smooth: 1,
             effects: false,
             smoothTouch: 0,
+            onFocusIn: () => {
+              if (programmaticFocusRef.current) {
+                return false;
+              }
+            },
           });
         } else {
           smootherRef.current = null;
@@ -119,11 +126,16 @@ function SmootherInitializer({
   return null;
 }
 
-function focusTargetElement(target: HTMLElement) {
+function focusTargetElement(
+  target: HTMLElement,
+  programmaticFocusRef: React.MutableRefObject<boolean>
+) {
   if (!target.hasAttribute("tabindex")) {
     target.setAttribute("tabindex", "-1");
   }
+  programmaticFocusRef.current = true;
   target.focus({ preventScroll: true });
+  programmaticFocusRef.current = false;
 }
 
 export function SmoothScrollProvider({
@@ -136,6 +148,7 @@ export function SmoothScrollProvider({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const smootherRef = useRef<ScrollSmoother | null>(null);
+  const programmaticFocusRef = useRef(false);
 
   const [selectedSolution, setSelectedSolution] =
     useState<SolutionKey | null>(null);
@@ -192,7 +205,7 @@ export function SmoothScrollProvider({
       });
     }
 
-    focusTargetElement(target);
+    focusTargetElement(target, programmaticFocusRef);
   }, []);
 
   const requestQuoteWithSolution = useCallback(
@@ -280,7 +293,10 @@ export function SmoothScrollProvider({
         {overlay}
         <div id="smooth-wrapper" ref={wrapperRef}>
           <div id="smooth-content" ref={contentRef}>
-            <SmootherInitializer smootherRef={smootherRef} />
+            <SmootherInitializer
+              smootherRef={smootherRef}
+              programmaticFocusRef={programmaticFocusRef}
+            />
             {children}
           </div>
         </div>
